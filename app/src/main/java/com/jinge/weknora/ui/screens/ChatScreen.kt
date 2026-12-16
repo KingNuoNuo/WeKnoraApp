@@ -93,15 +93,15 @@ import com.jinge.weknora.ui.AppViewModel
 import com.jinge.weknora.ui.markdown.ImageLightbox
 import com.jinge.weknora.ui.markdown.MarkdownBody
 import com.jinge.weknora.ui.markdown.prepareAssistantContent
+import com.jinge.weknora.ui.theme.Brand
 
 /**
  * 对话页。
  *
- * 布局自上而下：消息列表 → 运行参数条（智能体 / 模型 / 思考强度 / 联网搜索）→ 输入区。
+ * 布局自上而下：消息列表 → 输入区。
  *
- * 参数条**贴在输入区上方**（排版方案 B）：改模型、切联网和「敲下一条问题」本来就是
- * 一套连续动作，原来一个在屏幕顶端、一个在底端，每次都要抬手跑一趟。挪下来之后
- * 顶部少一行 chrome，回答区多出约 13% 的高度，而且滚到很长的回答时参数仍常驻可见。
+ * 运行参数条（智能体 / 模型 / 思考强度 / 联网搜索）放在顶部深色栏最上方
+ * （见 MainActivity 的 topBar），不占用消息区和输入区之间的空间。
  * 改选只影响「下一条」提问，不会打断正在流式输出的回答。
  *
  * 附件入口只保留输入区那一个 —— 之前参数条上也有一个，两个入口做同一件事，
@@ -188,15 +188,6 @@ fun ChatScreen(
             }
         }
 
-        // 消息区与参数区之间用一条细线断开：两块都是 surface 白底，
-        // 没有这条线会连成一片，看不出「回答到哪儿结束」。
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant)
-        )
-        OptionBar(vm)
         Composer(
             vm = vm,
             draft = draft,
@@ -237,7 +228,7 @@ fun ChatScreen(
  * 否则一串模型名会被屏幕底边裁掉。
  */
 @Composable
-private fun OptionBar(vm: AppViewModel) {
+fun OptionBar(vm: AppViewModel, onDark: Boolean = false) {
     val agentName = vm.agents.firstOrNull { it.id == vm.selectedAgentId }?.name ?: "直答"
     val modelName = vm.chatModels.firstOrNull { it.id == vm.selectedModelId }?.label ?: "模型默认"
     val effortName = REASONING_LEVELS.firstOrNull { it.value == vm.reasoningEffort }?.label ?: "思考默认"
@@ -246,33 +237,59 @@ private fun OptionBar(vm: AppViewModel) {
         vm.reasoningEffort.isNotBlank() ||
         vm.webSearchEnabled
 
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    Surface(color = if (onDark) Color.Transparent else MaterialTheme.colorScheme.surface) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                // 贴着输入区，比放顶端时压薄一点：两行连起来别吃掉太多回答区
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = if (onDark) 0.dp else 8.dp,
+                    bottom = 8.dp
+                ),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 换到输入区上方之后，给这排 chip 一个身份标签：
-            // 不然它紧贴输入框，容易被当成输入区的一部分。
             Text(
                 "配置",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (onDark) Brand.OnTopBar.copy(alpha = Brand.ON_TOP_BAR_SECONDARY_ALPHA)
+                else MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             ParamChip(
                 icon = Icons.Outlined.SmartToy,
                 label = agentName,
-                active = vm.selectedAgentId.isNotBlank()
+                active = vm.selectedAgentId.isNotBlank(),
+                onDark = onDark,
+                // 列表为空时点开就补拉一次：启动时网络未就绪 / 上次失败后不必重启 App
+                onOpen = { if (vm.agents.isEmpty() && !vm.agentsLoading) vm.loadAgents() }
             ) { close ->
                 DropdownMenuItem(
                     text = { Text("知识库直答（不用智能体）") },
                     onClick = { vm.selectAgent(""); close() }
                 )
+                if (vm.agentsLoading && vm.agents.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("正在加载智能体…") },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
+                vm.agentsError?.let { err ->
+                    DropdownMenuItem(
+                        text = { Text("智能体加载失败：$err（点此重试）", maxLines = 2) },
+                        onClick = { vm.loadAgents() }
+                    )
+                }
+                if (!vm.agentsLoading && vm.agentsError == null && vm.agents.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("暂无可用智能体") },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
                 vm.agents.forEach { a ->
                     DropdownMenuItem(
                         // material3 1.3 的 DropdownMenuItem 没有 supportingText，
@@ -292,12 +309,34 @@ private fun OptionBar(vm: AppViewModel) {
             ParamChip(
                 icon = Icons.Outlined.Memory,
                 label = modelName,
-                active = vm.selectedModelId.isNotBlank()
+                active = vm.selectedModelId.isNotBlank(),
+                onDark = onDark,
+                onOpen = { if (vm.models.isEmpty() && !vm.modelsLoading) vm.loadModels() }
             ) { close ->
                 DropdownMenuItem(
                     text = { Text("默认模型（跟随知识库配置）") },
                     onClick = { vm.selectedModelId = ""; close() }
                 )
+                if (vm.modelsLoading && vm.models.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("正在加载模型…") },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
+                vm.modelsError?.let { err ->
+                    DropdownMenuItem(
+                        text = { Text("模型加载失败：$err（点此重试）", maxLines = 2) },
+                        onClick = { vm.loadModels() }
+                    )
+                }
+                if (!vm.modelsLoading && vm.modelsError == null && vm.models.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("暂无可用对话模型") },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
                 vm.chatModels.forEach { m ->
                     DropdownMenuItem(
                         text = { Text(m.label, maxLines = 1) },
@@ -309,7 +348,8 @@ private fun OptionBar(vm: AppViewModel) {
             ParamChip(
                 icon = Icons.Outlined.Bolt,
                 label = effortName,
-                active = vm.reasoningEffort.isNotBlank()
+                active = vm.reasoningEffort.isNotBlank(),
+                onDark = onDark
             ) { close ->
                 REASONING_LEVELS.forEach { lv ->
                     DropdownMenuItem(
@@ -322,7 +362,8 @@ private fun OptionBar(vm: AppViewModel) {
             ToggleChip(
                 icon = Icons.Outlined.Public,
                 label = "联网",
-                on = vm.webSearchEnabled
+                on = vm.webSearchEnabled,
+                onDark = onDark
             ) { vm.webSearchEnabled = !vm.webSearchEnabled }
 
             // 有非默认项时才出现，一键回到「全部默认」，紧跟在参数组后面
@@ -331,7 +372,10 @@ private fun OptionBar(vm: AppViewModel) {
                     Modifier
                         .padding(horizontal = 2.dp)
                         .size(width = 1.dp, height = 18.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
+                        .background(
+                            if (onDark) Color.White.copy(alpha = 0.22f)
+                            else MaterialTheme.colorScheme.outlineVariant
+                        )
                 )
                 Box(
                     Modifier
@@ -349,7 +393,8 @@ private fun OptionBar(vm: AppViewModel) {
                         Icons.Filled.RestartAlt,
                         contentDescription = "恢复默认参数",
                         Modifier.size(17.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (onDark) Brand.OnTopBar.copy(alpha = 0.85f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -368,28 +413,37 @@ private fun ParamChip(
     icon: ImageVector,
     label: String,
     active: Boolean,
+    onDark: Boolean = false,
+    onOpen: () -> Unit = {},
     menu: @Composable (close: () -> Unit) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.small
-    val container =
-        if (active) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerLow
-    val content =
-        if (active) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant
+    val container = when {
+        active && onDark -> Brand.Accent
+        active -> MaterialTheme.colorScheme.primaryContainer
+        onDark -> Color.White.copy(alpha = 0.12f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val content = when {
+        active && onDark -> Color.White
+        active -> MaterialTheme.colorScheme.onPrimaryContainer
+        onDark -> Brand.OnTopBar
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = when {
+        onDark && active -> Color.White.copy(alpha = 0.35f)
+        onDark -> Color.White.copy(alpha = 0.18f)
+        active -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
     Box {
         Row(
             Modifier
                 .clip(shape)
                 .background(container)
-                .border(
-                    0.8.dp,
-                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                    else MaterialTheme.colorScheme.outlineVariant,
-                    shape
-                )
-                .clickable { open = true }
+                .border(0.8.dp, borderColor, shape)
+                .clickable { open = true; onOpen() }
                 .padding(start = 8.dp, end = 5.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -409,9 +463,7 @@ private fun ParamChip(
                 tint = content.copy(alpha = 0.7f)
             )
         }
-        // 参数条现在贴着屏幕底部，下方只剩输入框。限高后 Material3 的
-        // DropdownMenuPositionProvider 会判定「下方放不下、上方放得下」，
-        // 自动把菜单翻到 chip 上方展开；不限制的话长模型列表会被底边裁掉。
+        // 限高，长模型列表在顶部展开时也能在菜单内滚动
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
@@ -438,20 +490,33 @@ private fun ToggleChip(
     icon: ImageVector,
     label: String,
     on: Boolean,
+    onDark: Boolean = false,
     onToggle: () -> Unit
 ) {
     val shape = MaterialTheme.shapes.small
-    val container =
-        if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow
-    val content =
-        if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val container = when {
+        on && onDark -> Brand.Accent
+        on -> MaterialTheme.colorScheme.primary
+        onDark -> Color.White.copy(alpha = 0.12f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val content = when {
+        on && onDark -> Color.White
+        on -> MaterialTheme.colorScheme.onPrimary
+        onDark -> Brand.OnTopBar
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Row(
         Modifier
             .clip(shape)
             .background(container)
             .border(
                 0.8.dp,
-                if (on) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
+                when {
+                    on -> Color.Transparent
+                    onDark -> Color.White.copy(alpha = 0.18f)
+                    else -> MaterialTheme.colorScheme.outlineVariant
+                },
                 shape
             )
             .clickable(onClick = onToggle)

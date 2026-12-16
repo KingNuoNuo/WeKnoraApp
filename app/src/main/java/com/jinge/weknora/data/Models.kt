@@ -189,7 +189,7 @@ data class ModelInfo(
     val source: String = "",
     val status: String = ""
 ) {
-    val label: String get() = displayName.ifBlank { name }
+    val label: String get() = displayName.ifBlank { name }.ifBlank { id }
 }
 
 /** 会话附件（临时文档）。上传后 status: uploaded → processing → ready / failed */

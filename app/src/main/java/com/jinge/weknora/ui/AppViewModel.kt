@@ -78,6 +78,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var api: WeKnoraApi? = null
     private var streamJob: Job? = null
 
+    /** 静默续期串行化：启动时多个请求可能同时撞上 401，只允许一个真正去换 token */
+    private val authLock = Mutex()
+
     /** 文档分块里的图片句柄 */
     private val RESOURCE_HANDLE = Regex("""resource://[A-Za-z0-9_-]{6,}""")
 
@@ -251,6 +254,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /* ---------------- 本轮的运行参数（智能体 / 模型 / 思考强度 / 附件） ---------------- */
     val agents = mutableStateListOf<Agent>()
     val models = mutableStateListOf<ModelInfo>()
+    var agentsLoading by mutableStateOf(false)
+        private set
+    var agentsError by mutableStateOf<String?>(null)
+        private set
+    var modelsLoading by mutableStateOf(false)
+        private set
+    var modelsError by mutableStateOf<String?>(null)
+        private set
     /** 空串 = 不用智能体，走 knowledge-chat */
     var defaultAgentId by mutableStateOf(store.defaultAgentId.also { store.defaultAgentId = it })
         private set
@@ -281,7 +292,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val attachments = mutableStateListOf<Attachment>()
     /** 只给 UI 用的 KnowledgeQA 模型（Embedding/Rerank 等不该出现在聊天下拉里） */
     val chatModels: List<ModelInfo>
-        get() = models.filter { it.type.equals("KnowledgeQA", true) }
+        get() = models.filter {
+            it.type.equals("KnowledgeQA", true) || it.type.equals("chat", true)
+        }
     val messages = mutableStateListOf<ChatMessage>()
     var streaming by mutableStateOf(false)
 
@@ -427,18 +440,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         snackText = null
         emailInput = store.email
         passwordInput = ""
+        // 别把上一个账号的智能体 / 模型列表留给下一次登录
+        agents.clear()
+        models.clear()
+        agentsError = null
+        modelsError = null
     }
 
     /**
-     * 静默续期：token 过期时用存下来的账号密码重新登录一次。
+     * 静默续期：优先用 refresh token，失败再用存下来的账号密码重新登录一次。
      * 成功返回 true（调用方可重试原请求），失败返回 false。
+     *
+     * 并发 401 时只允许一个协程真正去换 token（[authLock]），其余协程发现
+     * token 已被别的协程更新后直接重试，避免重复登录和 refresh token 轮换冲突。
      */
-    private suspend fun reloginIfPossible(): Boolean {
+    private suspend fun reloginIfPossible(staleToken: String = ""): Boolean = authLock.withLock {
+        if (staleToken.isNotBlank() && store.token.isNotBlank() && store.token != staleToken) {
+            api = WeKnoraApi(store.config())
+            return@withLock true
+        }
         val url = store.baseUrl
+        val refresh = store.refreshToken
+        if (url.isNotBlank() && refresh.isNotBlank()) {
+            try {
+                val r = withContext(Dispatchers.IO) {
+                    WeKnoraApi(ConnectionConfig(url, "", "")).refreshToken(refresh)
+                }
+                store.token = r.accessToken
+                if (r.refreshToken.isNotBlank()) store.refreshToken = r.refreshToken
+                api = WeKnoraApi(store.config())
+                return@withLock true
+            } catch (e: Exception) {
+                Log.w("WeKnora", "refresh token failed, fallback to password login", e)
+            }
+        }
         val mail = store.email
         val pwd = store.password
-        if (url.isBlank() || mail.isBlank() || pwd.isBlank()) return false
-        return try {
+        if (url.isBlank() || mail.isBlank() || pwd.isBlank()) return@withLock false
+        try {
             val r = withContext(Dispatchers.IO) {
                 WeKnoraApi(ConnectionConfig(url, "", "")).login(mail, pwd)
             }
@@ -454,6 +493,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * 带登录态重试的请求：遇到 401（token 过期）先静默续期，再用新 api 重试一次。
+     * 启动时智能体 / 模型请求与知识库并发发出，同样会撞上过期 token；
+     * 此前只有知识库列表做了续期，另外两个直接失败且列表留空。
+     */
+    private suspend fun <T> withAuthRetry(block: (WeKnoraApi) -> T): T {
+        val staleToken = store.token
+        val first = apiNow()
+        return try {
+            withContext(Dispatchers.IO) { block(first) }
+        } catch (e: ApiException) {
+            if (e.code != 401) throw e
+            if (!reloginIfPossible(staleToken)) throw e
+            withContext(Dispatchers.IO) { block(apiNow()) }
+        }
+    }
+
     fun editConfig() {
         configured = false
         cancelStreaming()
@@ -465,32 +521,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loadModels()
     }
 
-    /** 智能体列表：API Key 缺 read_agents/chat 能力时会 403，静默降级即可 */
+    /**
+     * 智能体列表。失败不再静默降级：记下原因，由下拉框显示并允许重试，
+     * 避免只剩「知识库直答」时看起来像无法切换智能体。
+     */
     fun loadAgents() {
+        if (agentsLoading) return
         viewModelScope.launch {
+            agentsLoading = true
             try {
-                val l = withContext(Dispatchers.IO) { apiNow().listAgents() }
+                val l = withAuthRetry { it.listAgents() }
                 agents.clear()
                 agents.addAll(l)
+                agentsError = null
                 // 记住的智能体可能已被删除：清掉，别让下拉一直显示一个不存在的选项
                 if (selectedAgentId.isNotBlank() && l.none { it.id == selectedAgentId }) {
                     selectAgent("")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w("WeKnora", "loadAgents failed（可能 API Key 无 read_agents 能力）", e)
+                agentsError = e.message?.takeIf { it.isNotBlank() } ?: "加载失败"
+                Log.w("WeKnora", "loadAgents failed", e)
+            } finally {
+                agentsLoading = false
             }
         }
     }
 
     fun loadModels() {
+        if (modelsLoading) return
         viewModelScope.launch {
+            modelsLoading = true
             try {
-                val l = withContext(Dispatchers.IO) { apiNow().listModels() }
+                val l = withAuthRetry { it.listModels() }
                 models.clear()
                 models.addAll(l)
+                modelsError = null
                 if (selectedModelId.isNotBlank() && chatModels.none { it.id == selectedModelId }) selectedModelId = ""
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                modelsError = e.message?.takeIf { it.isNotBlank() } ?: "加载失败"
                 Log.w("WeKnora", "loadModels failed", e)
+            } finally {
+                modelsLoading = false
             }
         }
     }
@@ -502,16 +577,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadKnowledgeBases() {
         viewModelScope.launch {
             try {
-                val list = try {
-                    withContext(Dispatchers.IO) { apiNow().listKnowledgeBases() }
-                } catch (e: ApiException) {
-                    // token 过期（401）：用存下来的账号密码静默续一次，再重试
-                    if (e.code == 401 && reloginIfPossible()) {
-                        withContext(Dispatchers.IO) { apiNow().listKnowledgeBases() }
-                    } else {
-                        throw e
-                    }
-                }
+                val list = withAuthRetry { it.listKnowledgeBases() }
                 knowledgeBases.clear()
                 knowledgeBases.addAll(list)
                 loadKbStats()

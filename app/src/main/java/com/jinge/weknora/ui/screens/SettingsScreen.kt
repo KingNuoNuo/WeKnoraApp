@@ -101,6 +101,17 @@ fun SettingsScreen(vm: AppViewModel) {
                     listOf("" to "跟随知识库 / 智能体") + vm.chatModels.map { it.id to it.label }, vm::setDefaultModel)
                 DefaultChoice("推理", vm.defaultReasoning,
                     REASONING_LEVELS.map { it.value to it.label }, vm::chooseDefaultReasoning)
+                (vm.agentsError ?: vm.modelsError)?.let { err ->
+                    Text(
+                        "智能体 / 模型列表加载失败：$err，点此重试",
+                        Modifier.fillMaxWidth().clickable {
+                            vm.loadAgents()
+                            vm.loadModels()
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
                 Text("保存后立即生效，重启应用和新建会话时自动使用。对话页可临时调整；推理强度需模型支持。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

@@ -91,6 +91,7 @@ import com.jinge.weknora.ui.markdown.LocalAppImageLoader
 import com.jinge.weknora.ui.screens.ArtifactsScreen
 import com.jinge.weknora.ui.screens.ChatScreen
 import com.jinge.weknora.ui.screens.DocsScreen
+import com.jinge.weknora.ui.screens.OptionBar
 import com.jinge.weknora.ui.screens.SettingsScreen
 import com.jinge.weknora.ui.screens.SetupScreen
 import com.jinge.weknora.ui.theme.Brand
@@ -269,13 +270,18 @@ private fun MainScaffold(vm: AppViewModel) {
         // 也做不出「墨底 + 品牌标」这套头部。
         topBar = {
             Surface(color = brandTopBarColor(), contentColor = Brand.OnTopBar) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 14.dp,
+                                end = 10.dp,
+                                top = 10.dp,
+                                bottom = if (tab == Tab.CHAT) 4.dp else 10.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                     // 品牌标：和桌面图标同一套「墨底 + 信号青方块」，
                     // 里面放手册图形 —— 之前是个纯色空方块，看着像图标没加载出来
                     Box(
@@ -341,6 +347,11 @@ private fun MainScaffold(vm: AppViewModel) {
                                 )
                             }
                         }
+                    }
+                    }
+                    // 对话页的配置条紧贴在顶部导航行下方，仍属于深色顶栏
+                    if (tab == Tab.CHAT) {
+                        OptionBar(vm, onDark = true)
                     }
                 }
             }
