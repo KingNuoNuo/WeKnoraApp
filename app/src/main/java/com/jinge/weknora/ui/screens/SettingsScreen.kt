@@ -62,6 +62,8 @@ import com.jinge.weknora.data.UpdateResult
 import com.jinge.weknora.data.UpdateDownloader
 import androidx.core.content.FileProvider
 import com.jinge.weknora.ui.AppViewModel
+import com.jinge.weknora.ui.theme.THEME_EMBER
+import com.jinge.weknora.ui.theme.THEME_INK
 import com.jinge.weknora.ui.theme.monoStyle
 import com.jinge.weknora.ui.theme.onSuccessContainer
 import com.jinge.weknora.ui.theme.successContainer
@@ -92,6 +94,30 @@ fun SettingsScreen(vm: AppViewModel) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        SectionHeader(title = "界面主题")
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ThemeCard(
+                    title = "墨焰 EMBER",
+                    subtitle = "朱红 · 碳墨 · 暖纸",
+                    selected = vm.uiTheme == THEME_EMBER,
+                    modifier = Modifier.weight(1f)
+                ) { vm.chooseUiTheme(THEME_EMBER) }
+                ThemeCard(
+                    title = "墨与信号",
+                    subtitle = "青绿 · 经典资料柜",
+                    selected = vm.uiTheme == THEME_INK,
+                    modifier = Modifier.weight(1f)
+                ) { vm.chooseUiTheme(THEME_INK) }
+            }
+        }
         SectionHeader(title = "对话默认选项")
         Surface(shape = MaterialTheme.shapes.large, border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -147,6 +173,54 @@ fun SettingsScreen(vm: AppViewModel) {
 
         // 底部留白：最后一屏内容不该贴着导航栏
         Spacer(Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun ThemeCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            if (selected) 1.2.dp else 0.8.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurface
+                )
+                if (selected) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = "当前主题",
+                        Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            Text(
+                subtitle,
+                Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

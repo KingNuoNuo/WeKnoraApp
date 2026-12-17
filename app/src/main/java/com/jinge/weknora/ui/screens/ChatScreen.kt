@@ -94,6 +94,8 @@ import com.jinge.weknora.ui.markdown.ImageLightbox
 import com.jinge.weknora.ui.markdown.MarkdownBody
 import com.jinge.weknora.ui.markdown.prepareAssistantContent
 import com.jinge.weknora.ui.theme.Brand
+import com.jinge.weknora.ui.theme.LocalFieldTheme
+import com.jinge.weknora.ui.theme.brandAccentColor
 
 /**
  * 对话页。
@@ -420,7 +422,7 @@ private fun ParamChip(
     var open by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.small
     val container = when {
-        active && onDark -> Brand.Accent
+        active && onDark -> brandAccentColor()
         active -> MaterialTheme.colorScheme.primaryContainer
         onDark -> Color.White.copy(alpha = 0.12f)
         else -> MaterialTheme.colorScheme.surfaceContainerLow
@@ -495,7 +497,7 @@ private fun ToggleChip(
 ) {
     val shape = MaterialTheme.shapes.small
     val container = when {
-        on && onDark -> Brand.Accent
+        on && onDark -> brandAccentColor()
         on -> MaterialTheme.colorScheme.primary
         onDark -> Color.White.copy(alpha = 0.12f)
         else -> MaterialTheme.colorScheme.surfaceContainerLow
@@ -557,8 +559,12 @@ private fun MessageBubble(
         prepareAssistantContent(msg.content, msg.thinking, msg.referenceImages + msg.docImages)
     }
     val body = answer.body
-    // 圆角统一 16，只在「贴着自己那一侧」的下角收窄，指示方向
-    val bubbleShape = if (isUser)
+    val ember = LocalFieldTheme.current
+    // 经典主题：16dp 气泡；墨焰 EMBER：更利落的纸面/墨块与切角
+    val bubbleShape = if (ember) {
+        if (isUser) RoundedCornerShape(10.dp, 2.dp, 10.dp, 10.dp)
+        else RoundedCornerShape(2.dp, 12.dp, 12.dp, 12.dp)
+    } else if (isUser)
         RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)
     else
         RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)
@@ -571,8 +577,9 @@ private fun MessageBubble(
             shape = bubbleShape,
             // 助手气泡用「白底 + 细描边」而不是阴影：
             // 浅色模式下 shadowElevation=1dp 几乎看不见，等于白加一层成本
-            color = if (isUser) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.surface,
+            color = if (isUser) {
+                if (ember) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+            } else MaterialTheme.colorScheme.surface,
             border = if (isUser) null
             else BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
             // 两边不等宽：用户提问是自己敲的短句，窄气泡更像「我说的话」；
@@ -590,7 +597,8 @@ private fun MessageBubble(
                         Text(
                             msg.content,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            color = if (ember) MaterialTheme.colorScheme.onSecondary
+                            else MaterialTheme.colorScheme.onPrimary
                         )
                     }
                     return@Surface
@@ -891,6 +899,7 @@ private fun Composer(
     onPickAttachments: () -> Unit,
     onSend: () -> Unit
 ) {
+    val ember = LocalFieldTheme.current
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             // 已挂上的附件：可单独移除，随下一条提问一起发出
@@ -981,6 +990,7 @@ private fun Composer(
                     FilledIconButton(
                         onClick = { vm.stopStreaming() },
                         modifier = Modifier.size(40.dp),
+                        shape = if (ember) MaterialTheme.shapes.small else CircleShape,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
@@ -992,6 +1002,7 @@ private fun Composer(
                     FilledIconButton(
                         onClick = onSend,
                         modifier = Modifier.size(40.dp),
+                        shape = if (ember) MaterialTheme.shapes.small else CircleShape,
                         enabled = draft.isNotBlank()
                     ) {
                         Icon(

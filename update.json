@@ -1,6 +1,6 @@
 {
-  "version": "1.1.40",
-  "version_code": 42,
-  "notes": "配置条紧贴在顶部导航行下方；修复智能体与模型列表加载失败后为空",
-  "url": "https://github.com/KingNuoNuo/WeKnoraApp/releases/download/v1.1.40/app-release.apk"
+  "version": "1.1.41",
+  "version_code": 43,
+  "notes": "新增墨焰 EMBER 主题并默认启用；经典墨与信号主题保留，可在设置页随时切换",
+  "url": "https://github.com/KingNuoNuo/WeKnoraApp/releases/download/v1.1.41/app-release.apk"
 }

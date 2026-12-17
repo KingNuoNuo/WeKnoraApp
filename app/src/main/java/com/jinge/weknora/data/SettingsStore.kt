@@ -30,6 +30,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getString(KEY_TENANT_ID, "") ?: ""
         set(v) = prefs.edit().putString(KEY_TENANT_ID, v.trim()).apply()
 
+    /** 界面主题：`ember` = 墨焰 EMBER（默认），`ink` = 墨与信号（经典） */
+    var uiTheme: String
+        get() = prefs.getString(KEY_UI_THEME, "ember") ?: "ember"
+        set(v) = prefs.edit().putString(KEY_UI_THEME, v).apply()
+
     /** 上次选中的知识库；`__all__` 表示「全部知识库」 */
     var lastKbId: String
         get() = prefs.getString(KEY_LAST_KB, "") ?: ""
@@ -116,6 +121,7 @@ class SettingsStore(context: Context) {
         private const val KEY_API_KEY = "api_key"
         private const val KEY_TENANT_ID = "tenant_id"
         private const val KEY_LAST_KB = "last_kb_id"
+        private const val KEY_UI_THEME = "ui_theme"
         private const val KEY_AGENT_ID = "selected_agent_id"
         private const val KEY_UPDATE_URL = "update_url"
         private const val KEY_EMAIL = "account_email"

@@ -12,6 +12,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,8 +23,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -95,9 +99,12 @@ import com.jinge.weknora.ui.screens.OptionBar
 import com.jinge.weknora.ui.screens.SettingsScreen
 import com.jinge.weknora.ui.screens.SetupScreen
 import com.jinge.weknora.ui.theme.Brand
+import com.jinge.weknora.ui.theme.LocalFieldTheme
 import com.jinge.weknora.ui.theme.WeKnoraTheme
+import com.jinge.weknora.ui.theme.brandAccentColor
 import com.jinge.weknora.ui.theme.brandMarkShape
 import com.jinge.weknora.ui.theme.brandTopBarColor
+import com.jinge.weknora.ui.theme.monoStyle
 
 class MainActivity : ComponentActivity() {
     private val connectivityManager by lazy { getSystemService(ConnectivityManager::class.java) }
@@ -114,8 +121,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            WeKnoraTheme {
-                AppRoot()
+            val vm: AppViewModel = viewModel()
+            WeKnoraTheme(themeId = vm.uiTheme) {
+                AppRoot(vm)
             }
         }
     }
@@ -261,6 +269,7 @@ private fun MainScaffold(vm: AppViewModel) {
         }
     }
 
+    val ember = LocalFieldTheme.current
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Scaffold(
         modifier = Modifier.imePadding(),
@@ -284,19 +293,29 @@ private fun MainScaffold(vm: AppViewModel) {
                     ) {
                     // 品牌标：和桌面图标同一套「墨底 + 信号青方块」，
                     // 里面放手册图形 —— 之前是个纯色空方块，看着像图标没加载出来
+                    val markSize = if (ember) 34.dp else 36.dp
                     Box(
                         Modifier
-                            .size(36.dp)
-                            .clip(brandMarkShape(36.dp))
-                            .background(Brand.Accent),
+                            .size(markSize)
+                            .clip(brandMarkShape(markSize))
+                            .background(brandAccentColor()),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = null,
-                            Modifier.size(20.dp),
-                            tint = Color.White
-                        )
+                        if (ember) {
+                            Text(
+                                "WK",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else {
+                            Icon(
+                                Icons.AutoMirrored.Filled.MenuBook,
+                                contentDescription = null,
+                                Modifier.size(20.dp),
+                                tint = Color.White
+                            )
+                        }
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -358,33 +377,86 @@ private fun MainScaffold(vm: AppViewModel) {
         },
         bottomBar = {
             if (!keyboardVisible) {
-            Column {
-                // 一根发丝线代替阴影：导航栏和白页面之间需要一道「到此为止」
-                HorizontalDivider(
-                    thickness = 0.8.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp
-                ) {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = { tab = t },
-                            icon = { Icon(t.icon, contentDescription = t.label) },
-                            label = { Text(t.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                if (ember) {
+                    // 墨焰 EMBER：深碳底 + 顶部朱红指示条 + 等宽标签，不用 Material pill 指示器
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(brandTopBarColor())
+                            .navigationBarsPadding()
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Color.White.copy(alpha = 0.10f))
                         )
+                        Row(Modifier.fillMaxWidth().height(58.dp)) {
+                            Tab.entries.forEach { t ->
+                                val selected = tab == t
+                                Column(
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clickable { tab = t },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .width(30.dp)
+                                            .height(2.dp)
+                                            .background(
+                                                if (selected) brandAccentColor() else Color.Transparent
+                                            )
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Icon(
+                                        t.icon,
+                                        contentDescription = t.label,
+                                        Modifier.size(20.dp),
+                                        tint = if (selected) Brand.OnTopBar
+                                        else Brand.OnTopBar.copy(alpha = 0.55f)
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        t.label,
+                                        style = monoStyle(MaterialTheme.typography.labelSmall),
+                                        color = if (selected) Brand.OnTopBar
+                                        else Brand.OnTopBar.copy(alpha = 0.55f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column {
+                        // 一根发丝线代替阴影：导航栏和白页面之间需要一道「到此为止」
+                        HorizontalDivider(
+                            thickness = 0.8.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp
+                        ) {
+                            Tab.entries.forEach { t ->
+                                NavigationBarItem(
+                                    selected = tab == t,
+                                    onClick = { tab = t },
+                                    icon = { Icon(t.icon, contentDescription = t.label) },
+                                    label = { Text(t.label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
-            }
             }
         }
     ) { pad ->
@@ -508,11 +580,18 @@ private fun TopBarAction(
     description: String,
     onClick: () -> Unit
 ) {
+    val ember = LocalFieldTheme.current
+    val shape = if (ember) RoundedCornerShape(6.dp) else CircleShape
     Box(
         Modifier
             .size(38.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.10f))
+            .clip(shape)
+            .background(if (ember) Color.Transparent else Color.White.copy(alpha = 0.10f))
+            .border(
+                if (ember) 1.dp else 0.dp,
+                if (ember) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                shape
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

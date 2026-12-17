@@ -43,6 +43,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.jinge.weknora.ui.AppViewModel
 import com.jinge.weknora.ui.theme.Brand
+import com.jinge.weknora.ui.theme.LocalFieldTheme
+import com.jinge.weknora.ui.theme.brandAccentColor
 import com.jinge.weknora.ui.theme.brandMarkShape
 import com.jinge.weknora.ui.theme.brandTopBarColor
 import com.jinge.weknora.ui.theme.onSuccessContainer
@@ -60,6 +62,7 @@ import com.jinge.weknora.ui.theme.successContainer
  */
 @Composable
 fun SetupScreen(vm: AppViewModel) {
+    val ember = LocalFieldTheme.current
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { pad ->
         Column(
             modifier = Modifier
@@ -80,15 +83,24 @@ fun SetupScreen(vm: AppViewModel) {
                             Modifier
                                 .size(48.dp)
                                 .clip(brandMarkShape(48.dp))
-                                .background(Brand.Accent),
+                                .background(brandAccentColor()),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.MenuBook,
-                                contentDescription = null,
-                                Modifier.size(26.dp),
-                                tint = Color.White
-                            )
+                            if (ember) {
+                                Text(
+                                    "WK",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.MenuBook,
+                                    contentDescription = null,
+                                    Modifier.size(26.dp),
+                                    tint = Color.White
+                                )
+                            }
                         }
                         Spacer(Modifier.width(14.dp))
                         Column {

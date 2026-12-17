@@ -8,6 +8,8 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -54,9 +56,33 @@ object Brand {
     val AccentDark = Color(0xFF5FD3C6)
 }
 
+const val THEME_EMBER = "ember"
+const val THEME_INK = "ink"
+
+/** true = 新「墨焰 EMBER」主题；false = 经典「墨与信号」主题 */
+val LocalFieldTheme = staticCompositionLocalOf { true }
+
+/** 墨焰 EMBER 主题的强调色（安全朱红） */
+val FieldAccent = Color(0xFFD94A2E)
+val FieldAccentDark = Color(0xFFFF6A4D)
+val FieldInk = Color(0xFF141819)
+val FieldPaper = Color(0xFFF0EDE4)
+val FieldSurface = Color(0xFFFAF8F2)
+
+@Composable
+fun isFieldTheme(): Boolean = LocalFieldTheme.current
+
+@Composable
+fun brandAccentColor(): Color =
+    if (LocalFieldTheme.current) {
+        if (isSystemInDarkTheme()) FieldAccentDark else FieldAccent
+    } else Brand.Accent
+
 @Composable
 fun brandTopBarColor(): Color =
-    if (isSystemInDarkTheme()) Brand.TopBarDark else Brand.TopBarLight
+    if (LocalFieldTheme.current) {
+        if (isSystemInDarkTheme()) Color(0xFF0B1011) else FieldInk
+    } else if (isSystemInDarkTheme()) Brand.TopBarDark else Brand.TopBarLight
 
 /**
  * 品牌标识方块的圆角。
@@ -65,7 +91,10 @@ fun brandTopBarColor(): Color =
  * 但**不能吃 shapes token**：token 是绝对尺寸，同一档套在 32dp 和 52dp 上
  * 出来的比例完全不同。按边长等比给（≈28%）才是一致的。
  */
-fun brandMarkShape(size: Dp): RoundedCornerShape = RoundedCornerShape(size * 0.28f)
+@Composable
+fun brandMarkShape(size: Dp): RoundedCornerShape =
+    if (LocalFieldTheme.current) RoundedCornerShape(size * 0.12f)
+    else RoundedCornerShape(size * 0.28f)
 
 /** 数字 / ID / 扩展名用的等宽字体：像仪表读数，天然对齐 */
 val Mono = FontFamily.Monospace
@@ -157,6 +186,120 @@ fun neutralContainer(): Color =
 fun onNeutralContainer(): Color =
     if (isSystemInDarkTheme()) Color(0xFFC2C7C1) else Color(0xFF565D57)
 
+/* ---------------- 墨焰 EMBER 配色 ---------------- */
+
+private val FieldLightColors = lightColorScheme(
+    primary = FieldAccent,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFF7DDD4),
+    onPrimaryContainer = Color(0xFF5A1508),
+    secondary = FieldInk,
+    onSecondary = FieldSurface,
+    secondaryContainer = Color(0xFFEAE5D8),
+    onSecondaryContainer = FieldInk,
+    tertiary = Color(0xFF5E6768),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE7E2D6),
+    onTertiaryContainer = FieldInk,
+    background = FieldPaper,
+    surface = FieldSurface,
+    onSurface = FieldInk,
+    onSurfaceVariant = Color(0xFF5E6768),
+    surfaceContainerLowest = Color(0xFFFFFDF8),
+    surfaceContainerLow = Color(0xFFF5F2E9),
+    surfaceContainer = Color(0xFFECE8DD),
+    surfaceContainerHigh = Color(0xFFE4DFD2),
+    surfaceContainerHighest = Color(0xFFDCD6C7),
+    outline = Color(0xFFA9A392),
+    outlineVariant = Color(0xFFCFC9BA),
+    error = Color(0xFFB3261E),
+    onError = Color.White,
+    errorContainer = Color(0xFFFBE9E7),
+    onErrorContainer = Color(0xFF6B1A16),
+    inverseSurface = FieldInk,
+    inverseOnSurface = FieldSurface,
+    inversePrimary = Color(0xFFFF8A6E)
+)
+
+private val FieldDarkColors = darkColorScheme(
+    primary = FieldAccentDark,
+    onPrimary = Color(0xFF3A0B03),
+    primaryContainer = Color(0xFF5E1A0C),
+    onPrimaryContainer = Color(0xFFFFDAD1),
+    secondary = Color(0xFFECE8DC),
+    onSecondary = FieldInk,
+    secondaryContainer = Color(0xFF2A3334),
+    onSecondaryContainer = Color(0xFFECE8DC),
+    tertiary = Color(0xFFA7AEAA),
+    onTertiary = FieldInk,
+    tertiaryContainer = Color(0xFF2A3334),
+    onTertiaryContainer = Color(0xFFECE8DC),
+    background = Color(0xFF0C1112),
+    surface = Color(0xFF151C1D),
+    onSurface = Color(0xFFECE8DC),
+    onSurfaceVariant = Color(0xFFA7AEAA),
+    surfaceContainerLowest = Color(0xFF090D0E),
+    surfaceContainerLow = Color(0xFF111819),
+    surfaceContainer = Color(0xFF1A2223),
+    surfaceContainerHigh = Color(0xFF222C2D),
+    surfaceContainerHighest = Color(0xFF2B3637),
+    outline = Color(0xFF7B8583),
+    outlineVariant = Color(0xFF2A3435),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF5C1A1A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    inverseSurface = Color(0xFFECE8DC),
+    inverseOnSurface = FieldInk,
+    inversePrimary = FieldAccent
+)
+
+private val FieldShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(20.dp)
+)
+
+private val baseType = Typography()
+
+private val FieldTypography = Typography(
+    headlineSmall = baseType.headlineSmall.copy(
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp,
+        lineHeight = 30.sp
+    ),
+    headlineMedium = baseType.headlineMedium.copy(
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.5).sp,
+        lineHeight = 34.sp
+    ),
+    titleLarge = baseType.titleLarge.copy(
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.2).sp,
+        fontSize = 22.sp,
+        lineHeight = 28.sp
+    ),
+    titleMedium = baseType.titleMedium.copy(
+        fontWeight = FontWeight.Bold,
+        fontSize = 17.sp,
+        lineHeight = 23.sp
+    ),
+    titleSmall = baseType.titleSmall.copy(
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+        letterSpacing = 0.2.sp,
+        lineHeight = 20.sp
+    ),
+    bodyLarge = baseType.bodyLarge.copy(fontSize = 15.sp, lineHeight = 24.sp, letterSpacing = 0.15.sp),
+    bodyMedium = baseType.bodyMedium.copy(fontSize = 14.sp, lineHeight = 22.sp),
+    bodySmall = baseType.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+    labelLarge = baseType.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+    labelMedium = baseType.labelMedium.copy(fontSize = 12.sp, letterSpacing = 0.4.sp),
+    labelSmall = baseType.labelSmall.copy(fontSize = 10.5.sp, letterSpacing = 0.6.sp)
+)
+
 /**
  * 圆角四档，全 App 只允许这四个值。
  *
@@ -184,8 +327,6 @@ private val AppShapes = Shapes(
  * 标题刻意比 M3 默认再紧一档、字重再实一档：这一版的信息层级靠
  * 「粗细差」拉，不靠字号堆。
  */
-private val baseType = Typography()
-
 private val AppTypography = Typography(
     headlineSmall = baseType.headlineSmall.copy(
         fontWeight = FontWeight.SemiBold,
@@ -220,13 +361,21 @@ private val AppTypography = Typography(
 
 @Composable
 fun WeKnoraTheme(
+    themeId: String = THEME_EMBER,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content
-    )
+    val field = themeId != THEME_INK
+    CompositionLocalProvider(LocalFieldTheme provides field) {
+        MaterialTheme(
+            colorScheme = if (field) {
+                if (darkTheme) FieldDarkColors else FieldLightColors
+            } else {
+                if (darkTheme) DarkColors else LightColors
+            },
+            typography = if (field) FieldTypography else AppTypography,
+            shapes = if (field) FieldShapes else AppShapes,
+            content = content
+        )
+    }
 }

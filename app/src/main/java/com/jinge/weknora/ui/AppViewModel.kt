@@ -32,6 +32,8 @@ import com.jinge.weknora.data.Session
 import com.jinge.weknora.data.SettingsStore
 import com.jinge.weknora.data.StreamFrame
 import com.jinge.weknora.data.WeKnoraApi
+import com.jinge.weknora.ui.theme.THEME_EMBER
+import com.jinge.weknora.ui.theme.THEME_INK
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.CancellationException
@@ -86,6 +88,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 会话懒创建，但并发调用会各建一个（多选附件踩过：一次建出 N 个会话） */
     private val sessionLock = Mutex()
+
+    /* ---------------- 界面主题 ---------------- */
+    /** 当前界面主题：ember（墨焰，默认）/ ink（墨与信号，经典） */
+    var uiTheme by mutableStateOf(store.uiTheme)
+        private set
+
+    fun chooseUiTheme(id: String) {
+        if (id != THEME_EMBER && id != THEME_INK) return
+        uiTheme = id
+        store.uiTheme = id
+    }
 
     /* ---------------- 连接 ---------------- */
     var configured by mutableStateOf(store.isConfigured)
